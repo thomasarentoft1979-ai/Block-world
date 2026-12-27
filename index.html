@@ -1,0 +1,351 @@
+
+
+<!DOCTYPE html>
+
+<html lang="da">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>BLOCK WORLD</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial}
+
+#game{width:100vw;height:100dvh;display:block;touch-action:none}
+
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:white;pointer-events:none}
+
+#logo{font-size:22px;font-weight:900;text-shadow:2px 2px #333}
+
+#info{background:#0009;padding:9px 13px;border-radius:12px}
+
+#controls{position:absolute;bottom:18px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end}
+
+.pad{display:grid;grid-template-columns:48px 48px 48px;gap:5px}
+
+button{border:2px solid #ffffff99;background:#222b;color:white;border-radius:13px;font-size:20px;font-weight:bold;padding:12px;min-height:48px;touch-action:manipulation}
+
+button:active{background:#38a5ff}
+
+#actions{display:flex;flex-direction:column;gap:8px}
+
+#actions button{font-size:14px}
+
+#hint{position:absolute;top:65px;left:12px;color:white;background:#0008;padding:8px 12px;border-radius:10px;font-size:12px}
+
+#colors{position:absolute;bottom:125px;left:12px;display:flex;gap:7px}
+
+.color{width:34px;height:34px;min-height:34px;padding:0;border:3px solid white;border-radius:9px}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="top">
+
+<div id="logo">🧱 BLOCK WORLD</div>
+
+<div id="info">🌍 Min verden</div>
+
+</div>
+
+<div id="hint">Vælg en farve og tryk på en blok for at bygge.</div>
+
+<canvas id="game"></canvas>
+
+<div id="colors">
+
+<button class="color" style="background:#55b947" data-color="#55b947"></button>
+
+<button class="color" style="background:#a66a36" data-color="#a66a36"></button>
+
+<button class="color" style="background:#888888" data-color="#888888"></button>
+
+<button class="color" style="background:#e8d34b" data-color="#e8d34b"></button>
+
+<button class="color" style="background:#e34c4c" data-color="#e34c4c"></button>
+
+<button class="color" style="background:#398be5" data-color="#398be5"></button>
+
+</div>
+
+<div id="controls">
+
+<div class="pad">
+
+<div></div><button id="up">▲</button><div></div>
+
+<button id="left">◀</button><button id="down">▼</button><button id="right">▶</button>
+
+</div>
+
+<div id="actions">
+
+<button id="build">🧱 BYG</button>
+
+<button id="remove">❌ FJERN</button>
+
+<button id="reset">↻ NY VERDEN</button>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas=document.getElementById('game');
+
+const scene=new THREE.Scene();
+
+scene.background=new THREE.Color(0x87ceeb);
+
+scene.fog=new THREE.Fog(0x87ceeb,20,45);
+
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);
+
+camera.position.set(9,11,13);
+
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+
+renderer.setSize(innerWidth,innerHeight);
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+
+renderer.shadowMap.enabled=true;
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x668855,2));
+
+const sun=new THREE.DirectionalLight(0xffffff,2);
+
+sun.position.set(8,15,8);
+
+sun.castShadow=true;
+
+scene.add(sun);
+
+const cube=new THREE.BoxGeometry(1,1,1);
+
+const ground=new THREE.Group();
+
+scene.add(ground);
+
+const blocks=[];
+
+const materials={};
+
+function material(color){
+
+ if(!materials[color]) materials[color]=new THREE.MeshStandardMaterial({color});
+
+ return materials[color];
+
+}
+
+function addBlock(x,y,z,color){
+
+ const b=new THREE.Mesh(cube,material(color));
+
+ b.position.set(x,y,z);
+
+ b.castShadow=true;
+
+ b.receiveShadow=true;
+
+ b.userData.block=true;
+
+ scene.add(b);
+
+ blocks.push(b);
+
+ return b;
+
+}
+
+for(let x=-7;x<=7;x++){
+
+ for(let z=-7;z<=7;z++){
+
+  addBlock(x,-0.5,z,(x+z)%2===0?'#62b94d':'#55a944');
+
+ }
+
+}
+
+const player=new THREE.Group();
+
+const body=new THREE.Mesh(cube,material('#2876df'));
+
+body.scale.set(.65,.8,.4);
+
+body.position.y=.6;
+
+player.add(body);
+
+const head=new THREE.Mesh(cube,material('#edbd91'));
+
+head.scale.set(.48,.48,.48);
+
+head.position.y=1.25;
+
+player.add(head);
+
+player.position.set(0,0,0);
+
+scene.add(player);
+
+let selected='#55b947';
+
+let mode='build';
+
+document.querySelectorAll('.color').forEach(btn=>{
+
+ btn.onclick=()=>{
+
+  selected=btn.dataset.color;
+
+  document.querySelectorAll('.color').forEach(b=>b.style.borderColor='white');
+
+  btn.style.borderColor='#222';
+
+ };
+
+});
+
+document.getElementById('build').onclick=()=>mode='build';
+
+document.getElementById('remove').onclick=()=>mode='remove';
+
+function move(dx,dz){
+
+ const nx=Math.round(player.position.x+dx);
+
+ const nz=Math.round(player.position.z+dz);
+
+ if(nx>=-7&&nx<=7&&nz>=-7&&nz<=7){
+
+  player.position.x=nx;
+
+  player.position.z=nz;
+
+ }
+
+}
+
+document.getElementById('up').onclick=()=>move(0,-1);
+
+document.getElementById('down').onclick=()=>move(0,1);
+
+document.getElementById('left').onclick=()=>move(-1,0);
+
+document.getElementById('right').onclick=()=>move(1,0);
+
+const raycaster=new THREE.Raycaster();
+
+const pointer=new THREE.Vector2();
+
+canvas.addEventListener('pointerdown',e=>{
+
+ const rect=canvas.getBoundingClientRect();
+
+ pointer.x=((e.clientX-rect.left)/rect.width)*2-1;
+
+ pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+
+ raycaster.setFromCamera(pointer,camera);
+
+ const hits=raycaster.intersectObjects(blocks);
+
+ if(!hits.length)return;
+
+ const hit=hits[0];
+
+ const b=hit.object;
+
+ if(mode==='remove'){
+
+  if(b.position.y>=0){
+
+   scene.remove(b);
+
+   blocks.splice(blocks.indexOf(b),1);
+
+  }
+
+ }else{
+
+  const p=b.position.clone().add(hit.face.normal);
+
+  const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);
+
+  if(y>=0&&y<8&&Math.abs(x)<=7&&Math.abs(z)<=7){
+
+   const occupied=blocks.some(v=>v.position.x===x&&v.position.y===y&&v.position.z===z);
+
+   if(!occupied)addBlock(x,y,z,selected);
+
+  }
+
+ }
+
+});
+
+document.getElementById('reset').onclick=()=>{
+
+ blocks.slice().forEach(b=>{
+
+  if(b.position.y>=0){
+
+   scene.remove(b);
+
+   blocks.splice(blocks.indexOf(b),1);
+
+  }
+
+ });
+
+ player.position.set(0,0,0);
+
+};
+
+function animate(){
+
+ requestAnimationFrame(animate);
+
+ const target=player.position.clone();
+
+ camera.position.set(target.x+9,target.y+11,target.z+13);
+
+ camera.lookAt(target.x,target.y,target.z);
+
+ renderer.render(scene,camera);
+
+}
+
+animate();
+
+addEventListener('resize',()=>{
+
+ camera.aspect=innerWidth/innerHeight;
+
+ camera.updateProjectionMatrix();
+
+ renderer.setSize(innerWidth,innerHeight);
+
+});
+
+</script>
+
+</body>
+
+</html>
